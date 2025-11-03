@@ -1,0 +1,41 @@
+body {
+  font-family: "Poppins", Arial, sans-serif;
+  background: #eef2f7;
+  padding: 20px;
+  text-align: center;
+  color: #2c3e50;
+}
+.container {
+  background: white;
+  border-radius: 12px;
+  padding: 20px;
+  width: 760px;
+  margin: 24px auto;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.08);
+}
+h1 { margin-bottom: 8px; }
+.menu { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+button {
+  background: #3498db;
+  color: white;
+  border: none;
+  padding: 10px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 15px;
+}
+button:hover { background: #1f6aa5; }
+input[type="file"], input[type="text"], input[type="date"], input {
+  margin: 8px 0;
+  padding: 8px;
+  border-radius: 6px;
+  border: 1px solid #ccc;
+  width: 90%;
+  font-size: 14px;
+}
+.card { background:#fafafa; padding:12px; border-radius:8px; margin:12px 0; box-shadow:0 2px 8px rgba(0,0,0,0.04); }
+table { width:100%; border-collapse:collapse; margin-top: 8px; }
+th, td { border:1px solid #ddd; padding:8px; text-align:center; }
+th { background:#3498db; color:white; }
+.btn-danger { background:#e74c3c; }
+img { max-width:100%; height:auto; }

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>LPR System - Scan</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="container">
+    <h1>Scan / Upload</h1>
+
+    <div class="card">
+      <label>Upload image</label>
+      <input type="file" id="fileInput" accept="image/*" />
+      <button onclick="uploadDetect()">Detect from Upload</button>
+    </div>
+
+    <hr />
+
+    <div class="card">
+      <label>Camera</label>
+      <video id="camera" autoplay playsinline></video>
+      <div style="margin-top:8px;">
+        <button id="startBtn" onclick="startCamera()">Start Camera</button>
+        <button id="captureBtn" onclick="capturePhoto()" disabled>Capture</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Preview & Detection</h3>
+      <img id="preview" src="" style="max-width:100%; border-radius:8px;" />
+      <p><strong>Detected Plate:</strong> <span id="detected">None</span></p>
+
+      <div id="metaForm" style="display:none; margin-top:10px;">
+        <input id="vehicleName" placeholder="Vehicle Name" />
+        <input id="vehicleModel" placeholder="Model" />
+        <input id="vehicleColor" placeholder="Color" />
+        <button onclick="registerPlate()">Register Plate</button>
+      </div>
+
+      <p id="status" style="color:#e67e22;"></p>
+    </div>
+
+    <div style="margin-top:10px;">
+      <a href="/"><button>← Home</button></a>
+      <a href="/records"><button>Go to Records</button></a>
+    </div>
+  </div>
+
+<script>
+const camera = document.getElementById('camera');
+const preview = document.getElementById('preview');
+const detected = document.getElementById('detected');
+const fileInput = document.getElementById('fileInput');
+const captureBtn = document.getElementById('captureBtn');
+const startBtn = document.getElementById('startBtn');
+let stream = null;
+let lastBlob = null; // will hold the image blob to send to server
+
+async function startCamera(){
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
+    camera.srcObject = stream;
+    startBtn.disabled = true;
+    captureBtn.disabled = false;
+  }catch(e){
+    alert("Camera access denied or not available.");
+    console.error(e);
+  }
+}
+
+function capturePhoto(){
+  if(!stream) return;
+  const canvas = document.createElement('canvas');
+  canvas.width = camera.videoWidth;
+  canvas.height = camera.videoHeight;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(camera, 0, 0, canvas.width, canvas.height);
+  canvas.toBlob((blob)=>{
+    lastBlob = blob;
+    preview.src = URL.createObjectURL(blob);
+    // Automatically call detect
+    sendDetect(blob);
+  }, 'image/jpeg', 0.9);
+}
+
+function uploadDetect(){
+  if(fileInput.files.length === 0){ alert("Choose a file"); return; }
+  const file = fileInput.files[0];
+  lastBlob = file;
+  preview.src = URL.createObjectURL(file);
+  sendDetect(file);
+}
+
+async function sendDetect(blob){
+  detected.textContent = "Detecting...";
+  document.getElementById('status').textContent = "";
+  document.getElementById('metaForm').style.display = "none";
+
+  const fd = new FormData();
+  fd.append("image", blob, "upload.jpg");
+  try{
+    const res = await fetch("/detect", { method: "POST", body: fd });
+    const data = await res.json();
+    if(data.error){ detected.textContent = "Error"; document.getElementById('status').textContent = data.error; return; }
+    detected.textContent = (data.plate && data.plate.length>0) ? data.plate : "Not detected";
+    // Show form to register
+    document.getElementById('metaForm').style.display = "block";
+  }catch(err){
+    console.error(err);
+    detected.textContent = "Error";
+    document.getElementById('status').textContent = "Detection failed";
+  }
+}
+
+async function registerPlate(){
+  const vehicleName = document.getElementById('vehicleName').value.trim();
+  const vehicleModel = document.getElementById('vehicleModel').value.trim();
+  const vehicleColor = document.getElementById('vehicleColor').value.trim();
+  const plate = detected.textContent === "Not detected" ? "" : detected.textContent;
+
+  if(!lastBlob){ alert("No image to register"); return; }
+  if(!vehicleName || !vehicleModel || !vehicleColor){ alert("Fill all details"); return; }
+
+  const fd = new FormData();
+  fd.append("image", lastBlob, "reg.jpg");
+  fd.append("vehicle_name", vehicleName);
+  fd.append("model", vehicleModel);
+  fd.append("color", vehicleColor);
+  if(plate) fd.append("plate", plate);
+
+  try{
+    const res = await fetch("/register", { method: "POST", body: fd });
+    const data = await res.json();
+    if(data.error){ alert("Error: " + data.error); return; }
+    alert(data.message);
+    // Reset UI
+    detected.textContent = "None";
+    preview.src = "";
+    lastBlob = null;
+    document.getElementById('vehicleName').value = "";
+    document.getElementById('vehicleModel').value = "";
+    document.getElementById('vehicleColor').value = "";
+    document.getElementById('metaForm').style.display = "none";
+  }catch(err){
+    console.error(err);
+    alert("Register failed");
+  }
+}
+</script>
+</body>
+</html>
